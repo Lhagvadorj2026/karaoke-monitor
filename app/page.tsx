@@ -58,6 +58,11 @@ export default function Home() {
     const elapsed = performance.now() - emptySinceRef.current
     console.log(elapsed / 1000)
     if (elapsed >= 20000 && !hasAlertedRef.current) {
+      const voices = speechSynthesis.getVoices()
+      console.log(voices.map((voice) => voice.lang))
+      const message = new SpeechSynthesisUtterance("Өрөөг шалгана уу")
+      message.lang = "mn-MN"
+      speechSynthesis.speak(message)
       hasAlertedRef.current = true
       console.log("Oroog shalgan uu")
     }
@@ -77,6 +82,26 @@ export default function Home() {
       setError("AI model achaalj chadsangvi")
     }
   }
+  const detectPerson = async () => {
+    if (!modelRef.current || !videoRef.current) {
+      return
+    }
+    const model = modelRef.current
+    const video = videoRef.current
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      return
+    }
+    const predictions = await model.detect(video)
+    const personDetected = predictions.some((prediction) => {
+      return prediction.class === "person"
+    })
+    checkPresence(personDetected)
+  }
+  const startDetection = () => {
+    setInterval(() => {
+      detectPerson()
+    }, 1000)
+  }
   return <div>
     <h1>cameriin hynalt</h1>
     <p>{isCameraOn ? "camer asaalttai" : "camer untraalttai"} </p>
@@ -88,6 +113,19 @@ export default function Home() {
       <button className="border rounded-2xl" onClick={(() => checkPresence(true))}>hvn ilersen</button>
       <button className="border rounded-2xl" onClick={(() => checkPresence(false))}>hvn ilreegvi</button>
       <button onClick={loadModel} className="border">AI model achaalah</button>
+      <button onClick={startDetection}>ilervvlelt ihlvvleh</button>
+      <button
+        onClick={() => {
+          console.log(speechSynthesis.getVoices())
+          const mongolianVoices = speechSynthesis
+            .getVoices()
+            .filter((voice) => voice.lang.toLowerCase().includes("mn"))
+
+          console.log(mongolianVoices)
+        }}
+      >
+        Voice шалгах
+      </button>
     </div>
   </div>
 }
