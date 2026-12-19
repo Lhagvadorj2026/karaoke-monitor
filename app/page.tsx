@@ -1,8 +1,8 @@
 "use client"
 import { use, useEffect, useRef, useState } from "react";
 import type { ObjectDetection } from "@tensorflow-models/coco-ssd";
-import { exp, step } from "@tensorflow/tfjs";
-import { Fascinate } from "next/font/google";
+import { exp, model, step } from "@tensorflow/tfjs";
+import { Ephesis, Fascinate, Rethink_Sans } from "next/font/google";
 const ALERT_AFTER_MS = 20000
 export default function Home() {
   const [error, setError] = useState("")
@@ -72,9 +72,79 @@ export default function Home() {
     speechSynthesis.cancel()
     speechSynthesis.speak(message)
   }
+  const checkPresence = (personDetected: boolean) => {
+    if (personDetected) {
+      emptySinceRef.current = null
+      hasAlertedRef.current = false
+      hasSeenPersonRef.current = true
+      return
+    }
+    if (emptySinceRef.current === null) {
+      emptySinceRef.current = performance.now()
+    }
+    const elapsed = performance.now() - emptySinceRef.current
+    console.log(elapsed / 1000)
+    if (elapsed >= ALERT_AFTER_MS && hasAlertedRef.current) {
+      speak()
+      hasAlertedRef.current = true
+      console.log("Oroog shalgan uu")
+    }
+
+  }
+  const loadModel = async () => {
+    if (modelRef.current) return
+    try {
+      setError("")
+      await import("@tensorflow/tfjs")
+      const cocoSsd = await import("@tensorflow-models/coco-ssd")
+      modelRef.current = await cocoSsd.load()
+      setIsModelReady(true)
+      console.log("AI model belen")
+    } catch (err) {
+      setError("AI model achaalj chadsangvi")
+    }
+  }
+  const detectPerson = async () => {
+    if (isBusyRef.current) return
+    if (!modelRef.current || !videoRef.current) return
+    const video = videoRef.current
+    if (video.videoHeight === 0 || video.videoHeight === 0) return
+    isBusyRef.current = true
+    try {
+      const predictions = await modelRef.current.detect(video)
+      const personDetected = predictions.some(
+        (prediction) => prediction.class === "person"
+
+      )
+      checkPresence(personDetected)
+    } catch (err) {
+      console.error(err)
+    } finally {
+      isBusyRef.current = false
+    }
+  }
+  const startDetection = () => {
+    if (intervalRef.current) return
+    if (!modelRef.current) {
+      setError("Эхлээд AI model ачаалана уу")
+      return
+    }
+    setError("")
+    //hotoch duug zovshoorohiin tuld hereglegchiin tovshilt deer neg udaa "idevhjvvlne"
+    speechSynthesis.speak(new SpeechSynthesisUtterance(""))
+    intervalRef.current = setInterval(detectPerson, 1000)
+    setIsDetecting(true)
+  }
+  //voice jagsaaltiig belen boltol hvleeh
+  useEffect(() => {
+    const onVoice = () => {
+      console.log(speechSynthesis.getVoices().map((v) => v.lang))
+
+    }
+    speechSynthesis.addEventListener("voiceschanged", onVoice)
+    return () => speechSynthesis.removeEventListener("voiceschanged", onVoice)
+  }, [])
 }
-
-
 // "use client"
 // import { useRef, useState } from "react";
 // import type { ObjectDetection } from "@tensorflow-models/coco-ssd";
